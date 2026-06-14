@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container my-5">
+    <h2 class="mb-4 fw-bold text-dark">📦 Оформлення замовлення</h2>
+
+    <div class="row g-4">
+        <!-- Форма -->
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0 p-4 rounded-3 bg-white">
+                <h5 class="fw-bold mb-4 text-secondary">Дані доставки</h5>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">ПІБ <span class="text-danger">*</span></label>
+                    <input type="text" id="fullName" class="form-control" placeholder="Іваненко Іван Іванович" required>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Номер телефону <span class="text-danger">*</span></label>
+                    <input type="tel" id="phone" class="form-control" placeholder="+380 XX XXX XX XX" required>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Місто <span class="text-danger">*</span></label>
+                    <input type="text" id="city" class="form-control" placeholder="Київ" required>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Спосіб доставки <span class="text-danger">*</span></label>
+                    <select id="delivery" class="form-select">
+                        <option value="">— Оберіть спосіб доставки —</option>
+                        <option value="nova_poshta">📦 Нова Пошта</option>
+                        <option value="ukrposhta">✉️ Укрпошта</option>
+                        <option value="meest">🚚 Meest Express</option>
+                        <option value="dhl">🌍 DHL</option>
+                        <option value="fedex">✈️ FedEx</option>
+                        <option value="ups">📫 UPS</option>
+                        <option value="self">🏪 Самовивіз</option>
+                    </select>
+                </div>
+
+                <div id="formError" class="alert alert-danger d-none"></div>
+
+                <button onclick="submitOrder()" class="btn btn-warning btn-lg fw-bold w-100">
+                    Підтвердити замовлення 🚀
+                </button>
+            </div>
+        </div>
+
+        <!-- Зведення товарів -->
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0 p-4 bg-dark text-white rounded-3">
+                <h5 class="fw-bold mb-4 text-warning">Ваше замовлення</h5>
+
+                {% for item in cart_items %}
+                <div class="d-flex justify-content-between align-items-center border-bottom border-secondary py-2">
+                    <div>
+                        <span class="fw-semibold">{{ item.product.name }}</span>
+                        <br>
+                        <small class="text-secondary">{{ item.quantity }} шт. × {{ item.product.price }} грн</small>
+                    </div>
+                    <span class="fw-bold text-success">{{ item.total }} грн</span>
+                </div>
+                {% endfor %}
+
+                <div class="d-flex justify-content-between align-items-center mt-4">
+                    <span class="fs-5 text-light">Разом:</span>
+                    <span class="fs-3 fw-bold text-success">{{ total_price }} грн</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function submitOrder() {
+    const fullName = document.getElementById('fullName').value.trim();
+    const phone    = document.getElementById('phone').value.trim();
+    const city     = document.getElementById('city').value.trim();
+    const delivery = document.getElementById('delivery').value;
+    const errorEl  = document.getElementById('formError');
+
+    if (!fullName || !phone || !city || !delivery) {
+        errorEl.textContent = 'Будь ласка, заповніть усі обов\'язкові поля.';
+        errorEl.classList.remove('d-none');
+        return;
+    }
+    errorEl.classList.add('d-none');
+
+    fetch('/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName, phone, city, delivery })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            const toast = document.createElement('div');
+            toast.innerHTML = `
+                <div style="
+                    position:fixed; top:30px; left:50%; transform:translateX(-50%);
+                    background:#28a745; color:#fff; padding:18px 36px;
+                    border-radius:12px; font-size:18px; font-weight:bold;
+                    box-shadow:0 8px 24px rgba(0,0,0,.2); z-index:9999; text-align:center;
+                ">
+                    ✅ Замовлення оформлено!<br>
+                    <small style="font-size:14px; font-weight:normal;">Доставка: ${document.getElementById('delivery').options[document.getElementById('delivery').selectedIndex].text}</small>
+                </div>`;
+            document.body.appendChild(toast);
+            setTimeout(() => { window.location.href = '/'; }, 2500);
+        } else {
+            errorEl.textContent = 'Помилка при оформленні замовлення.';
+            errorEl.classList.remove('d-none');
+        }
+    })
+    .catch(() => {
+        errorEl.textContent = 'Мережева помилка. Спробуйте ще раз.';
+        errorEl.classList.remove('d-none');
+    });
+}
+</script>
+{% endblock %}

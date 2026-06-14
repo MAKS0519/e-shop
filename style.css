@@ -1,0 +1,134 @@
+"""
+Запустіть один раз: python seed.py
+Заповнює БД категоріями, 20 товарами і 3 аукціонними лотами.
+"""
+import random
+import os, sys
+if sys.platform == 'win32':
+    os.environ['PGCLIENTENCODING'] = 'utf-8'
+
+from database import create_app, db
+from models import Category, Product, AuctionItem, Bid, User
+from datetime import datetime, timedelta, timezone
+
+app = create_app()
+
+CATEGORIES = [
+    'Електроніка',
+    'Одяг та мерч',
+    'Аксесуари',
+    'Гаджети',
+    'Ігри та консолі',
+]
+
+PRODUCTS = [
+    # Електроніка
+    ('iPhone 15 Pro', 'Смартфон Apple з чипом A17 Pro, 256 ГБ', 52999, 8, 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400', 'Електроніка'),
+    ('Samsung Galaxy S24', 'Флагман Samsung з AI-функціями, 128 ГБ', 39999, 12, 'https://images.unsplash.com/photo-1610945264803-c22b62d2a7b3?w=400', 'Електроніка'),
+    ('MacBook Air M3', 'Ноутбук Apple, 8 ГБ RAM, 256 ГБ SSD', 64999, 5, 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=400', 'Електроніка'),
+    ('Sony WH-1000XM5', 'Навушники з активним шумозаглушенням', 12499, 20, 'https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?w=400', 'Електроніка'),
+    ('LG OLED 55"', '4K OLED телевізор з Dolby Vision', 49999, 3, 'https://images.unsplash.com/photo-1593784991095-a205069470b6?w=400', 'Електроніка'),
+    # Одяг
+    ('Худі E-Shop Classic', 'Унісекс-худі з логотипом магазину, бавовна 100%', 1199, 50, 'https://images.unsplash.com/photo-1556821840-3a63f15732ce?w=400', 'Одяг та мерч'),
+    ('Футболка Oversize', 'Стильна оверсайз-футболка, 5 кольорів', 699, 80, 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400', 'Одяг та мерч'),
+    ('Кепка Snapback', 'Кепка з вишивкою E-Shop, регульована', 499, 30, 'https://images.unsplash.com/photo-1588850561407-ed78c282e89b?w=400', 'Одяг та мерч'),
+    ('Спортивний костюм', 'Комплект: штани + кофта на блискавці', 2199, 15, 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400', 'Одяг та мерч'),
+    # Аксесуари
+    ('MagSafe-зарядка 15W', 'Бездротова зарядка для iPhone', 1299, 25, 'https://images.unsplash.com/photo-1591338001876-e2f3b60c7c97?w=400', 'Аксесуари'),
+    ('Шкіряний чохол iPhone', 'Натуральна шкіра, підтримка MagSafe', 899, 40, 'https://images.unsplash.com/photo-1589492477829-5e65395b66cc?w=400', 'Аксесуари'),
+    ('USB-C хаб 7-в-1', 'HDMI, USB 3.0 ×3, SD, microSD, PD 100W', 1499, 18, 'https://images.unsplash.com/photo-1625895197185-efcec01cffe0?w=400', 'Аксесуари'),
+    ('Рюкзак Urban 25L', 'Водонепроникний рюкзак з USB-портом', 2499, 10, 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=400', 'Аксесуари'),
+    # Гаджети
+    ('Apple Watch Series 9', 'Смарт-годинник з датчиком ЧСС та ЕКГ, 45 мм', 19999, 7, 'https://images.unsplash.com/photo-1544117519-31a4b719223d?w=400', 'Гаджети'),
+    ('DJI Mini 4 Pro', 'Компактний дрон 4K, 3-осьова стабілізація', 34999, 4, 'https://images.unsplash.com/photo-1473968512647-3e447244af8f?w=400', 'Гаджети'),
+    ('Xiaomi Mi Band 8', 'Фітнес-браслет, AMOLED-екран, 16 днів роботи', 1899, 35, 'https://images.unsplash.com/photo-1575311373937-040b8e1fd5b6?w=400', 'Гаджети'),
+    ('Портативна колонка JBL', 'Bluetooth 5.3, IPX7, 20 год роботи', 3299, 22, 'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=400', 'Гаджети'),
+    # Ігри
+    ('PlayStation 5 Slim', 'Ігрова консоль Sony, 1 ТБ SSD', 22999, 6, 'https://images.unsplash.com/photo-1607853202273-797f1c22a38e?w=400', 'Ігри та консолі'),
+    ('Nintendo Switch OLED', 'Гібридна консоль з OLED-екраном 7"', 16999, 9, 'https://images.unsplash.com/photo-1578303512597-81e6cc155b3e?w=400', 'Ігри та консолі'),
+    ('DualSense Edge', 'Професійний геймпад PS5 зі змінними стіками', 7499, 14, 'https://images.unsplash.com/photo-1617096200347-cb04ae810b1d?w=400', 'Ігри та консолі'),
+]
+
+AUCTIONS = [
+    {
+        'name': 'iPhone 14 Pro (б/в, відмінний стан)',
+        'description': 'Особистий смартфон, використовувався 6 місяців. Подряпин немає, акб 96%. Комплект повний.',
+        'image_url': 'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?w=400',
+        'start_price': 18000,
+        'min_step': 200,
+        'hours': 48,
+    },
+    {
+        'name': 'Колекційні кросівки Nike Air Max 1',
+        'description': 'Лімітована колаборація. Розмір 42. Нові в коробці, одягались 1 раз для фото.',
+        'image_url': 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400',
+        'start_price': 5500,
+        'min_step': 100,
+        'hours': 24,
+    },
+    {
+        'name': 'Механічна клавіатура Keychron Q1 Pro',
+        'description': 'Алюмінієвий корпус, свічі Gateron Pro, RGB-підсвітка. Комплект + чохол.',
+        'image_url': 'https://images.unsplash.com/photo-1618384887929-16ec33fab9ef?w=400',
+        'start_price': 3200,
+        'min_step': 50,
+        'hours': 72,
+    },
+]
+
+with app.app_context():
+    db.create_all()
+
+    # ── Категорії ──────────────────────────────────────────────────────────────
+    cat_map = {}
+    for cat_name in CATEGORIES:
+        existing = Category.query.filter_by(name=cat_name).first()
+        if not existing:
+            cat = Category(name=cat_name)
+            db.session.add(cat)
+            db.session.flush()
+            cat_map[cat_name] = cat.id
+        else:
+            cat_map[cat_name] = existing.id
+
+    # ── Товари ─────────────────────────────────────────────────────────────────
+    for (name, desc, price, stock, img, cat_name) in PRODUCTS:
+        if not Product.query.filter_by(name=name).first():
+            p = Product(
+                name=name, description=desc, price=price,
+                stock=stock, image_url=img, category_id=cat_map[cat_name]
+            )
+            db.session.add(p)
+
+    # ── Аукціонні лоти — СПОЧАТКУ видаляємо ставки, потім лоти ───────────────
+    # Без цього PostgreSQL кидає помилку foreign key constraint
+    Bid.query.delete()          # спочатку дочірні записи
+    AuctionItem.query.delete()  # потім батьківські
+    db.session.commit()
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)  # UTC без tzinfo для сумісності
+    for a in AUCTIONS:
+        ai = AuctionItem(
+            name=a['name'],
+            description=a['description'],
+            image_url=a['image_url'],
+            start_price=a['start_price'],
+            current_price=a['start_price'],
+            min_step=a['min_step'],
+            ends_at=now + timedelta(hours=random.randint(1, 72)),
+        )
+        db.session.add(ai)
+
+    # ── Адмін (якщо ще немає) ─────────────────────────────────────────────────
+    if not User.query.filter_by(username='admin').first():
+        admin = User(username='admin', email='admin@eshop.ua', role='admin')
+        admin.set_password('admin123')
+        db.session.add(admin)
+        print("✅ Адмін створений: login=admin / password=admin123")
+
+    db.session.commit()
+    print("✅ База даних заповнена!")
+    print(f"   Категорій: {Category.query.count()}")
+    print(f"   Товарів:   {Product.query.count()}")
+    print(f"   Аукціонів: {AuctionItem.query.count()}")
+    print(f"   Юзерів:    {User.query.count()}")

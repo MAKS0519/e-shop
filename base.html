@@ -1,0 +1,33 @@
+function updateCart(productId, action) {
+    fetch(`/update-cart/${productId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: action })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload(); // Перезагрузка страницы обновит количество или удалит товар
+        } else {
+            alert("Ошибка при обновлении корзины");
+        }
+    })
+    .catch(error => console.error('Ошибка:', error));
+}
+function checkout() {
+    fetch('/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert("Заказ успешно оформлен! Спасибо за покупку.");
+            window.location.reload();
+            window.location.href = '/'; // Перенаправляем на главную
+        } else {
+            alert("Произошла ошибка при оформлении.");
+        }
+    })
+    .catch(error => console.error('Ошибка:', error));
+}

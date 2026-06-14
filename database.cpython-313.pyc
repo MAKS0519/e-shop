@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container my-5">
+    <h2 class="mb-4 fw-bold text-dark">🛒 Ваш кошик</h2>
+
+    {% if cart_items %}
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card shadow-sm border-0 p-4 bg-white rounded-3">
+                    {% for item in cart_items %}
+                        <div class="d-flex align-items-center justify-content-between border-bottom py-3 {% if loop.last %}border-0{% endif %}">
+                            <div class="d-flex align-items-center gap-3">
+                                <img src="{{ item.product.image_url if item.product.image_url else 'https://via.placeholder.com/100' }}" 
+                                     class="rounded object-fit-cover" 
+                                     style="width: 90px; height: 90px; border: 1px solid #eee;" 
+                                     alt="{{ item.product.name }}">
+                                <div>
+                                    <h5 class="fw-bold mb-1 text-dark">{{ item.product.name }}</h5>
+                                    <p class="text-muted mb-0 small">{{ item.product.price }} грн / шт.</p>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <span class="fs-5 fw-bold text-success d-block">{{ item.total }} грн</span>
+                                <div class="d-flex align-items-center">
+                                    <span class="badge bg-secondary">Кількість: {{ item.quantity }} шт.</span>
+                                    <button type="button"
+                                            class="btn btn-outline-danger btn-sm ms-2"
+                                            onclick="updateCart('{{ item.product.id }}', 'decrease')"
+                                            style="padding: 0 8px; font-weight: bold;">
+                                       &times;
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card shadow-sm border-0 p-4 bg-dark text-white rounded-3">
+                    <h4 class="fw-bold mb-4 text-warning">До сплати</h4>
+                    <div class="d-flex justify-content-between mb-3">
+                        <span class="text-light">Унікальних товарів:</span>
+                        <span class="fw-bold fs-5">{{ cart_items|length }}</span>
+                    </div>
+                    <hr class="bg-light">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <span class="fs-5 text-light">Сума:</span>
+                        <span class="fs-3 fw-bold text-success">{{ total_price }} грн</span>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <a href="/checkout" class="btn btn-warning btn-lg fw-bold w-100">Оформити замовлення 🚀</a>
+                        <a href="/" class="btn btn-outline-light py-2">← Повернутись до покупок</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="text-center my-5 py-5 card shadow-sm border-0 bg-white rounded-3">
+            <div class="display-1 text-muted mb-3">🛒</div>
+            <h3 class="text-secondary fw-bold mb-3">Ваш кошик поки порожній</h3>
+            <p class="text-muted mb-4">Саме час заглянути на вітрину та прикупити класного мерчу!</p>
+            <div>
+                <a href="/" class="btn btn-primary btn-lg px-4 py-2 rounded-pill fw-bold shadow-sm">Назад до товарів</a>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

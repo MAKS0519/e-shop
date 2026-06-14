@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold text-dark mb-0">📋 Оформлені замовлення</h2>
+    <span class="badge bg-primary fs-6">Усього: {{ orders | length }}</span>
+</div>
+
+{% if not orders %}
+<div class="alert alert-info text-center fs-5 py-4">
+    Замовлень поки немає. Перше замовлення з'явиться тут одразу після оформлення.
+</div>
+{% else %}
+<div class="table-responsive shadow-sm rounded-3 overflow-hidden">
+<table class="table table-hover align-middle mb-0 bg-white">
+    <thead class="table-dark">
+        <tr>
+            <th>#</th>
+            <th>Дата</th>
+            <th>ПІБ</th>
+            <th>Телефон</th>
+            <th>Місто</th>
+            <th>Доставка</th>
+            <th>Товари</th>
+            <th class="text-end">Сума</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for order in orders %}
+    <tr>
+        <td class="text-muted fw-bold">#{{ order.id }}</td>
+        <td>
+            <span class="text-nowrap">{{ order.created_at.strftime('%d.%m.%Y') }}</span>
+            <br><small class="text-muted">{{ order.created_at.strftime('%H:%M') }}</small>
+        </td>
+        <td class="fw-semibold">{{ order.full_name }}</td>
+        <td><a href="tel:{{ order.phone }}" class="text-decoration-none text-dark">{{ order.phone }}</a></td>
+        <td>{{ order.city }}</td>
+        <td>
+            {% set dl = delivery_labels.get(order.delivery, order.delivery) %}
+            <span class="badge bg-secondary">{{ dl }}</span>
+        </td>
+        <td>
+            {% for item in order.items %}
+                <div class="small">{{ item.product_name }} × {{ item.quantity }}</div>
+            {% endfor %}
+        </td>
+        <td class="text-end fw-bold text-success fs-6 text-nowrap">{{ "%.0f"|format(order.total_price) }} грн</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot class="table-light">
+        <tr>
+            <td colspan="7" class="text-end fw-bold">Разом по всіх замовленнях:</td>
+            <td class="text-end fw-bold text-primary fs-5">
+                {{ "%.0f"|format(orders | sum(attribute='total_price')) }} грн
+            </td>
+        </tr>
+    </tfoot>
+</table>
+</div>
+{% endif %}
+{% endblock %}

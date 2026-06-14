@@ -1,0 +1,44 @@
+function addToCart(productId, event) {
+    // 1. Запрос на сервер
+    fetch(`/add-to-cart/${productId}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'}
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // 2. Анимация полета
+            const cartIcon = document.querySelector('.navbar-brand'); // Или ID твоей корзины
+            const button = event.target;
+            const flyIcon = document.createElement('div');
+
+            flyIcon.innerText = '🛒';
+            flyIcon.style.position = 'fixed';
+            flyIcon.style.fontSize = '24px';
+            flyIcon.style.left = event.clientX + 'px';
+            flyIcon.style.top = event.clientY + 'px';
+            flyIcon.style.zIndex = '9999';
+            flyIcon.style.transition = 'all 0.8s ease-in-out';
+            document.body.appendChild(flyIcon);
+
+            // "Летим" к корзине
+            // Замени блок setTimeout внутри addToCart на этот:
+            setTimeout(() => {
+            // Вместо cartRect.left и .top используем фиксированные координаты в углу
+                flyIcon.style.left = (window.innerWidth - 80) + 'px';
+                flyIcon.style.top = '20px';
+                flyIcon.style.fontSize = '10px';
+                flyIcon.style.opacity = '0';
+            }, 10);
+
+            // Удаляем после полета
+            setTimeout(() => {
+                flyIcon.remove();
+                // Обнови счетчик, если он есть
+                const countBadge = document.getElementById('cart-count');
+                if (countBadge) countBadge.innerText = data.total_count;
+            }, 800);
+        }
+    })
+    .catch(error => console.error('Ошибка:', error));
+}

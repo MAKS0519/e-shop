@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+
+{% block content %}
+{% set finished = item.ends_at <= now %}
+
+<div class="row g-5">
+    <!-- Лот -->
+    <div class="col-lg-6">
+        <img src="{{ item.image_url or 'https://via.placeholder.com/600x400?text=Lot' }}"
+             class="img-fluid rounded-3 shadow" style="width:100%;object-fit:cover;max-height:380px;" alt="{{ item.name }}">
+        <h2 class="fw-bold mt-4">{{ item.name }}</h2>
+        <p class="text-muted">{{ item.description }}</p>
+
+        <div class="card border-0 bg-dark text-white p-4 rounded-3 mt-3">
+            <div class="row text-center g-3">
+                <div class="col-6">
+                    <div class="text-muted small">Стартова ціна</div>
+                    <div class="fs-5 fw-bold">{{ "%.0f"|format(item.start_price) }} грн</div>
+                </div>
+                <div class="col-6">
+                    <div class="text-muted small">Поточна ставка</div>
+                    <div class="fs-3 fw-bold text-warning" id="current-price">{{ "%.0f"|format(item.current_price) }} грн</div>
+                </div>
+                <div class="col-6">
+                    <div class="text-muted small">Мін. крок</div>
+                    <div class="fs-5">{{ "%.0f"|format(item.min_step) }} грн</div>
+                </div>
+                <div class="col-6">
+                    <div class="text-muted small">До кінця</div>
+                    {% if finished %}
+                    <div class="fs-5 text-danger fw-bold">Завершено</div>
+                    {% else %}
+                    <div class="fs-5 fw-bold text-success" id="countdown" data-ends="{{ item.ends_at.isoformat() }}">…</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        {% if not finished %}
+        <!-- Форма ставки -->
+        <div class="card border-0 shadow-sm p-4 mt-4 rounded-3">
+            <h5 class="fw-bold mb-3">💰 Зробити ставку</h5>
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Ваше ім'я *</label>
+                <input type="text" id="bidName" class="form-control" placeholder="Іван">
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Сума ставки (грн) *</label>
+                <input type="number" id="bidAmount" class="form-control"
+                       min="{{ (item.current_price + item.min_step)|int }}"
+                       value="{{ (item.current_price + item.min_step)|int }}"
+                       placeholder="{{ (item.current_price + item.min_step)|int }}">
+                <div class="form-text">Мінімум: {{ "%.0f"|format(item.current_price + item.min_step) }} грн</div>
+            </div>
+            <div id="bidError" class="alert alert-danger d-none"></div>
+            <button onclick="placeBid({{ item.id }})" class="btn btn-warning btn-lg fw-bold w-100">
+                🔥 Поставити
+            </button>
+        </div>
+        {% else %}
+        <div class="alert alert-secondary mt-4 fs-5 text-center">
+            Аукціон завершено.
+            {% if bids %}
+            🏆 Переможець: <strong>{{ bids[0].bidder_name }}</strong> зі ставкою
+            <strong>{{ "%.0f"|format(bids[0].amount) }} грн</strong>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Ставки по учасниках -->
+    <div class="col-lg-6">
+        <h4 class="fw-bold mb-3">📊 Ставки учасників</h4>
+        <p class="text-muted small mb-3">Кожен учасник — один блок. Ставка оновлюється, якщо він підвищив.</p>
+        {% if not bids %}
+        <p class="text-muted">Ставок поки немає. Будьте першим!</p>
+        {% else %}
+        <div class="list-group" id="bids-list">
+            {# Збираємо останню ставку кожного учасника #}
+            {% set seen = namespace(names=[]) %}
+            {% for bid in bids %}
+                {% if bid.bidder_name not in seen.names %}
+                    {% set _ = seen.names.append(bid.bidder_name) %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center
+                                {{ 'list-group-item-warning fw-bold' if loop.index == 1 else '' }}"
+                         id="bidder-{{ bid.bidder_name | replace(' ', '_') | lower }}">
+                        <div>
+                            {{ '🥇' if loop.index == 1 else '👤' }}
+                            <span class="ms-1 bidder-name">{{ bid.bidder_name }}</span>
+                            <br>
+                            <small class="text-muted bidder-time">{{ bid.created_at.strftime('%d.%m %H:%M:%S') }}</small>
+                        </div>
+                        <span class="badge bg-success rounded-pill fs-6 bidder-amount">{{ "%.0f"|format(bid.amount) }} грн</span>
+                    </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+        <div class="mt-3">
+            <a href="/auction" class="btn btn-outline-secondary">← Усі лоти</a>
+        </div>
+    </div>
+</div>
+
+<script>
+function formatCountdown(ms) {
+    if (ms <= 0) return '⏰ Завершено';
+    const h = Math.floor(ms / 3600000);
+    const m = Math.floor((ms % 3600000) / 60000);
+    const s = Math.floor((ms % 60000) / 1000);
+    if (h >= 24) return Math.floor(h/24) + ' д ' + (h%24) + ' год ' + m + ' хв';
+    return `${h}год ${m}хв ${s}с`;
+}
+const cdEl = document.getElementById('countdown');
+if (cdEl) {
+    const ends = new Date(cdEl.dataset.ends + 'Z');
+    setInterval(() => { cdEl.textContent = formatCountdown(ends - Date.now()); }, 1000);
+    cdEl.textContent = formatCountdown(ends - Date.now());
+}
+
+function safeBidderId(name) {
+    return 'bidder-' + name.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_а-яёіїєґ]/gi, '');
+}
+
+function placeBid(itemId) {
+    const name   = document.getElementById('bidName').value.trim();
+    const amount = parseFloat(document.getElementById('bidAmount').value);
+    const errEl  = document.getElementById('bidError');
+    errEl.classList.add('d-none');
+
+    fetch(`/auction/${itemId}/bid`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({bidder_name: name, amount: amount})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            // Оновити поточну ціну вгорі
+            document.getElementById('current-price').textContent =
+                Math.round(data.current_price) + ' грн';
+
+            const list = document.getElementById('bids-list');
+            if (list) {
+                const now = new Date();
+                const pad = n => String(n).padStart(2,'0');
+                const dateStr = `${pad(now.getDate())}.${pad(now.getMonth()+1)} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+                const newAmount = Math.round(data.current_price) + ' грн';
+                const blockId = safeBidderId(name);
+                const existing = document.getElementById(blockId);
+
+                if (existing) {
+                    // Учасник вже є — просто оновлюємо його ставку і час
+                    existing.querySelector('.bidder-amount').textContent = newAmount;
+                    existing.querySelector('.bidder-time').textContent = dateStr;
+
+                    // Переміщуємо його блок на першу позицію (він зараз лідер)
+                    list.prepend(existing);
+                } else {
+                    // Новий учасник — створюємо блок
+                    const div = document.createElement('div');
+                    div.className = 'list-group-item d-flex justify-content-between align-items-center list-group-item-warning fw-bold';
+                    div.id = blockId;
+                    div.innerHTML = `
+                      <div>
+                        🥇 <span class="ms-1 bidder-name">${name}</span>
+                        <br><small class="text-muted bidder-time">${dateStr}</small>
+                      </div>
+                      <span class="badge bg-success rounded-pill fs-6 bidder-amount">${newAmount}</span>`;
+                    list.prepend(div);
+                }
+
+                // Прибрати золото у всіх крім першого, додати першому
+                list.querySelectorAll('.list-group-item').forEach((el, idx) => {
+                    if (idx === 0) {
+                        el.classList.add('list-group-item-warning', 'fw-bold');
+                        const icon = el.querySelector('.bidder-name').previousSibling;
+                        if (icon) icon.textContent = '🥇 ';
+                    } else {
+                        el.classList.remove('list-group-item-warning', 'fw-bold');
+                        const icon = el.querySelector('.bidder-name').previousSibling;
+                        if (icon) icon.textContent = '👤 ';
+                    }
+                });
+            }
+
+            // Оновити мінімальний крок
+            const minNext = Math.round(data.current_price + {{ item.min_step }});
+            document.getElementById('bidAmount').min = minNext;
+            document.getElementById('bidAmount').value = minNext;
+        } else {
+            errEl.textContent = data.message || 'Помилка при ставці';
+            errEl.classList.remove('d-none');
+        }
+    })
+    .catch(() => {
+        errEl.textContent = 'Мережева помилка. Спробуйте ще раз.';
+        errEl.classList.remove('d-none');
+    });
+}
+</script>
+{% endblock %}
